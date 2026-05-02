@@ -1,0 +1,225 @@
+-----------------------
+-----------------------
+
+--CREACION DEL ADMI - SYS - SYSTEM
+
+----------------------
+---------------------
+
+-- CODIGO EJECUTADO POR ADMI - SYS - SYSTEM
+
+--CASO N°1:
+
+CREATE USER PRY2205_USER1 
+IDENTIFIED BY "PRY2205.semana_8"
+DEFAULT TABLESPACE DATA
+TEMPORARY TABLESPACE TEMP
+QUOTA UNLIMITED ON DATA;
+
+
+CREATE USER PRY2205_USER2 
+IDENTIFIED BY "PRY2205.semana_8"
+DEFAULT TABLESPACE DATA
+TEMPORARY TABLESPACE TEMP
+QUOTA UNLIMITED ON DATA;
+
+-- CREACIÓN DE ROLES
+CREATE ROLE PRY2205_ROL_D; -- PARA USUARIO PRY2205_USER1 
+CREATE ROLE PRY2205_ROL_P; -- PARA USUARIO PRY2205_USER2 
+
+-- ASIGNACION DE ROLE USUARIO: PRY2205_USER1
+GRANT PRY2205_ROL_D TO PRY2205_USER1;
+GRANT PRY2205_ROL_P TO PRY2205_USER2;
+
+--ASIGNACION DE PRIVILEGIOS DE USUARIO: PRY2205_USER1
+GRANT CREATE SESSION TO PRY2205_ROL_D;
+GRANT CREATE SEQUENCE, CREATE TABLE TO PRY2205_ROL_D;
+GRANT CREATE VIEW, CREATE SYNONYM, CREATE PUBLIC SYNONYM TO PRY2205_ROL_D;
+GRANT CREATE SESSION TO PRY2205_ROL_D WITH ADMIN OPTION;
+
+
+-- ASIGNACIÓN DE PRIVILEGIOS DE USUARIO: PRY2205_USER2
+GRANT CREATE SESSION TO PRY2205_USER2;
+GRANT CREATE VIEW, CREATE SYNONYM TO PRY2205_USER2; 
+GRANT CREATE USER, CREATE PROFILE TO PRY2205_USER2;  
+
+
+
+
+-----------------------
+-----------------------
+
+--CREACION DE USUARIO: PRY2205_USER1
+
+----------------------
+---------------------
+
+-- CODIGO EJECUTADO POR USUARIO: PRY2205_USER1
+
+--CREACION Y POBLAMIENTO DE TABLAS (no se agrega el script pero se indica)
+
+--CREACION DE SINONIMO PRIVADO
+CREATE OR REPLACE SYNONYM syn_men FOR medico;
+CREATE OR REPLACE SYNONYM syn_cg FOR cargo;
+CREATE OR REPLACE SYNONYM syn_bo_co FOR bono_consulta;
+
+--CREACION DE VISTA
+CREATE OR REPLACE VIEW VW_AUM_MEDICO_X_CARGO
+
+--ÍNDICE CON FUNCIÓN (para UPPER)
+CREATE INDEX idx_cargo_nombre ON cargo (UPPER(nombre));
+
+--ÍNDICE NORMAL (para búsquedas directas)
+CREATE INDEX idx_medico_car_id ON medico(car_id);
+
+CREATE INDEX idx_bono_consulta_rut_med ON bono_consulta(rut_med);
+
+
+
+--CREACION DE SINONIMO PUBLICO PARA USUARIO: PRY2205_USER2 
+CREATE PUBLIC SYNONYM syn_pac FOR paciente;
+CREATE PUBLIC SYNONYM syn_sal FOR salud;
+CREATE PUBLIC SYNONYM syn_bo_co FOR bono_consulta;
+CREATE PUBLIC SYNONYM syn_pg FOR pagos;
+
+
+-- OTORGAR PERMISO DE OBJETO PARA USUARIO: PRY2205_USER2
+GRANT SELECT ON syn_pac TO PRY2205_USER2;
+GRANT SELECT ON syn_sal TO PRY2205_USER2;
+GRANT SELECT ON syn_bo_co TO PRY2205_USER2;
+GRANT SELECT ON syn_pg TO PRY2205_USER2;
+
+
+
+
+--CASO N°3: USUARIO: PRY2205_USER1
+
+--CREACION DE SINONIMO PRIVADO
+CREATE OR REPLACE SYNONYM syn_men FOR medico;
+CREATE OR REPLACE SYNONYM syn_cg FOR cargo;
+CREATE OR REPLACE SYNONYM syn_bo_co FOR bono_consulta;
+
+--CREACION DE VISTA
+CREATE OR REPLACE VIEW VW_AUM_MEDICO_X_CARGO AS 
+
+SELECT 
+TO_CHAR(m.rut_med, '99G999G999' ) ||'-' || m.dv_run AS "RUT_MEDICO",
+TO_CHAR(c.nombre) AS "CARGO",
+TO_CHAR(m.sueldo_base, '99G999G999') AS "SUELDO_ACTUAL",
+TO_CHAR(m.sueldo_base + TRUNC(m.sueldo_base * 0.15), '99G999G999') AS "SUELDO_AUMENTADO"
+
+FROM syn_men m
+INNER JOIN syn_cg c ON (m.car_id = c.car_id)
+LEFT JOIN syn_bo_co bc ON (m.rut_med = bc.rut_med)
+WHERE UPPER(c.nombre) LIKE '%ATENCIÓN%'
+GROUP BY m.rut_med, m.dv_run, c.nombre, m.sueldo_base
+ORDER BY "SUELDO_AUMENTADO" DESC;
+
+--SELECT A LA VISTA MODO FUNCIONAL
+SELECT *
+FROM VW_AUM_MEDICO_X_CARGO;
+
+--ÍNDICE CON FUNCIÓN (para UPPER)
+CREATE INDEX idx_cargo_nombre ON cargo (UPPER(nombre));
+
+--ÍNDICE NORMAL (para búsquedas directas)
+CREATE INDEX idx_medico_car_id ON medico(car_id);
+
+CREATE INDEX idx_bono_consulta_rut_med ON bono_consulta(rut_med);
+
+
+
+
+
+-----------------------
+-----------------------
+
+--CREACION DE USUARIO: PRY2205_USER2
+
+----------------------
+---------------------
+
+-- CODIGO EJECUTADO POR USUARIO: PRY2205_USER2
+
+-- EJECUCION DE TABLA MEDIANTE SELECT POR EL OTORGAMIENTO DE PERMISO DEL USUARIO: PRY2205_USER1
+
+SELECT *FROM paciente;
+SELECT *FROM salud;
+SELECT *FROM bono_consulta;
+SELECT *FROM pagos;
+
+-- APLICAION DE SINONIMOS PUBLICOS MEDIANTE EL OTORGAMIENTO DE LOS PERMISOS DEL USUARIO: PRY2205_USER1
+
+CREATE PUBLIC SYNONYM syn_pac FOR paciente;
+CREATE PUBLIC SYNONYM syn_sal FOR salud;
+CREATE PUBLIC SYNONYM syn_bo_co FOR bono_consulta;
+CREATE PUBLIC SYNONYM syn_pg FOR pagos;
+
+
+ -- CREACION DE VISTA
+  CREATE OR REPLACE VIEW VW_RECALCULO_COSTOS
+  
+  
+
+--CASO N°2: USUARIO: PRY2205_USER2
+  
+  
+  --CREACION DE VISTA
+  CREATE OR REPLACE VIEW VW_RECALCULO_COSTOS AS
+  
+  SELECT 
+TO_CHAR(P.pac_run, '99G999G999' ) ||'-' || P.dv_run AS "RUT_PACIENTE",
+UPPER(TO_CHAR(p.apaterno ||' '|| p.amaterno ||' '|| p.pnombre)) AS "NOMBRE_PACIENTE",
+s.descripcion AS "SISTEMA_SALUD",
+TO_CHAR(pa.monto_consulta, '99G999G999') AS "COSTO",
+bc.hr_consulta AS "HORARIO_ATENCION",
+TO_CHAR(bc.fecha_bono, 'MM-YYYY') AS "FECHA_CONSULTA",
+CASE 
+    WHEN pa.monto_consulta BETWEEN 15000 AND 25000 
+        THEN TO_CHAR(ROUND(pa.monto_consulta * 1.15), 'FM99G999G999')
+    WHEN pa.monto_consulta > 25000 
+        THEN TO_CHAR(ROUND(pa.monto_consulta * 1.20), 'FM99G999G999')
+    ELSE 
+        TO_CHAR(pa.monto_consulta, 'FM99G999G999')
+END AS "REAJUSTE"
+
+FROM syn_pac p
+INNER JOIN syn_sal s ON (p.sal_id = s.sal_id)
+INNER JOIN syn_bo_co bc ON (p.pac_run = bc.pac_run)
+INNER JOIN syn_pg pa ON (bc.id_bono = pa.id_bono)
+ WHERE 
+EXTRACT(YEAR FROM bc.fecha_bono) = EXTRACT(YEAR FROM SYSDATE) - 1
+  AND bc.hr_consulta > '17:15'
+  AND s.sal_id IN (
+        SELECT sal_id 
+        FROM syn_sal 
+        WHERE descripcion LIKE 'Tramo%' 
+           OR descripcion IN ('Banmedica', 'Consalud', 'Mas Vida', 'Colmena', 'Cruz Blanca')
+    )
+ORDER BY "RUT_PACIENTE" ASC, "FECHA_CONSULTA" ASC;
+
+
+--SELECT A LA VISTA MODO FUNCIONAL
+SELECT *
+FROM VW_RECALCULO_COSTOS;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
